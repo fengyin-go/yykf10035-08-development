@@ -18,6 +18,28 @@ class RouteAlertService(BaseModuleService):
     ACTION_RULES = {"确认发布": "已发布", "升级预警": "已发布", "解除预警": "已解除"}
     NEGATIVE_ACTIONS = []
 
+    def run_action(self, entry_id: int, action: str) -> tuple[dict[str, Any] | None, str]:
+        """有发布轮次的预警，状态切换必须先过撤销处理凭证校验。"""
+        target = self.ACTION_RULES.get(action)
+        entry = self.get_entry(entry_id)
+        if entry is None or target is None:
+            return super().run_action(entry_id, action)
+
+        publication = self._publication()
+        if publication is not None and publication.has_publications(entry_id):
+            changed, message = publication.change_alert_status(
+                entry_id, target, action=action)
+            if changed is None:
+                return None, message
+            return entry, f"{self.ENTITY}已{action}"
+        return super().run_action(entry_id, action)
+
+    @staticmethod
+    def _publication():
+        from app.services import SERVICES_EXTRA
+
+        return SERVICES_EXTRA.get("route_publication")
+
     def assess_route_risk(
         self, route_id: str, observations: list[dict[str, Any]] | None = None
     ) -> dict[str, Any]:

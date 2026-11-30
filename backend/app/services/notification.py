@@ -50,7 +50,11 @@ class NotificationService(BaseModuleService):
         return {"content": content, "channels": results}
 
     def generate_from_route_alert(self, route_alert_id: int) -> dict[str, Any] | None:
-        """从航线预警生成发布通知。"""
+        """从航线预警生成发布通知。
+
+        这里只生成一条普通通知；需要按轮次追踪签派回告、可撤销的发布，
+        走 route_publication.publish_round（每轮每渠道一条可追溯记录）。
+        """
         alert = store.find("route_alert", route_alert_id)
         if alert is None or alert.get("status") != "已发布":
             return None
@@ -70,11 +74,23 @@ class NotificationService(BaseModuleService):
         ]
 
     def revoke_by_source(self, source_pattern: str) -> int:
-        """根据来源标注批量撤销相关预警。返回撤销数量。"""
+        """根据来源标注批量撤销相关预警。返回撤销数量。
+
+        只处理没有进入航线发布轮次的普通通知；航线预警下的渠道通知必须走
+        撤销处理凭证，避免一张凭证之外出现无记录的批量状态改写。
+        """
+        tracked = {
+            str(row.get("通知记录ID"))
+            for row in store.rows("_publication_channel")
+            if row.get("通知记录ID") is not None
+        }
         count = 0
         for r in store.rows(self.MODULE):
             if source_pattern in r.get("备注说明", "") and r.get("status") == "已发布":
+                if str(r.get("id")) in tracked:
+                    continue
                 r["status"] = "已撤销"
+                r["发布状态"] = "已撤销"
                 r["pending"] = False
                 count += 1
         return count

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException
 
-from app.services import SERVICES
+from app.services import SERVICES, SERVICES_EXTRA
 
 router = APIRouter(prefix="/api/cross", tags=["跨模块操作"])
 
@@ -130,6 +130,21 @@ def notify_from_route_alert(alert_id: int) -> dict:
     if result is None:
         raise HTTPException(status_code=404, detail="航线预警不存在或未发布")
     return {"ok": True, "data": result}
+
+
+@router.post("/route-publication/from-route-alert/{alert_id}")
+def publish_route_alert_round(alert_id: int, channels: list[str] | None = None) -> dict:
+    """为航线预警发起一轮可追溯的发布（轮次+渠道回告+撤销凭证）。"""
+    publication = SERVICES_EXTRA.get("route_publication")
+    round_row, message = publication.publish_round(alert_id, channels)  # type: ignore[union-attr]
+    if round_row is None:
+        raise HTTPException(status_code=400, detail=message)
+    return {
+        "ok": True,
+        "message": message,
+        "data": round_row,
+        "channels": publication.channels_of(round_row["id"]),  # type: ignore[union-attr]
+    }
 
 
 @router.post("/cross-audit/calibration/{station_code}")

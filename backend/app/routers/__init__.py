@@ -3,5 +3,7 @@ from __future__ import annotations
 
 from app.routers import resource
 from app.routers import cross_module
+from app.routers import route_publication
 
-ROUTERS = [resource, cross_module]
+# 固定前缀的路由必须在 resource 的动态 /api/{module} 之前注册。
+ROUTERS = [route_publication, resource, cross_module]

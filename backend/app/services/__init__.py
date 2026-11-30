@@ -22,6 +22,7 @@ from app.services.training import TrainingService
 from app.services.regulation import RegulationService
 from app.services.integration import IntegrationService
 from app.services.review_cycle import ReviewCycleService
+from app.services.route_publication import RoutePublicationService
 
 SERVICES: dict[str, BaseModuleService] = {
     "station": StationService(),
@@ -45,7 +46,11 @@ SERVICES: dict[str, BaseModuleService] = {
     "integration": IntegrationService(),
     "review_cycle": ReviewCycleService(),
 }
-
+# 航线通知发布轮次/撤销凭证服务只挂在 /api/route-publication 下，
+# 通过 SERVICES 以字符串键访问，不进入通用 /api/{module} 资源路由。
+SERVICES_EXTRA: dict[str, object] = {
+    "route_publication": RoutePublicationService(),
+}
 
 def service_for(module: str) -> BaseModuleService | None:
     return SERVICES.get(module)

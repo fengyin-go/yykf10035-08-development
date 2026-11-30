@@ -60,6 +60,15 @@
             >
               {{ action }}
             </button>
+            <template v-if="meta.key === 'route_alert'">
+              <RouterLink
+                class="link"
+                :to="`/route_alert/${row.id}/publication`"
+                :data-testid="`publication-${row.id}`"
+              >
+                发布与撤销
+              </RouterLink>
+            </template>
           </td>
         </tr>
         <tr v-if="!rows.length">
@@ -95,6 +104,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { RouterLink } from 'vue-router'
 
 import {
   createEntry,

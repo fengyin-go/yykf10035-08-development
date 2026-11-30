@@ -78,3 +78,29 @@ npm run dev
 - 列表接口统一返回 `{ items, total, page, size }`，动作接口统一返回 `{ ok, message }`。
 - 状态流转只允许在 `app/services` 里改，路由层不做业务判断。
 
+## 航线通知撤销处理
+
+航线预警的一次发布按「轮次 × 渠道」拆开记，签派回告和撤销都落在这个粒度上，
+避免一次撤销把同航线其它轮次或其它渠道的在用通知一起改掉。
+航线预警页每行有「发布与撤销」入口（`/route_alert/:id/publication`），
+后端在 `backend/app/services/route_publication.py`，接口前缀 `/api/route-publication`。
+
+处置顺序：
+
+1. `POST /rounds` 发起一轮发布（每渠道一条通知 + 一条渠道发布记录）；
+2. `POST /delivery` 渠道送达；`POST /confirmations` 签派先「受理」，再「办结」；
+3. `POST /recalls` 提交撤销申请，生成撤销处理凭证。同一轮次同一渠道重复提交
+   原样返回同一张凭证，不重复写入；
+4. 凭证在 `POST /recalls/{id}/verify` 核对渠道、轮次、文案与回执；
+   `POST /recalls/{id}/confirm` 执行撤销；
+5. 提交撤销时若该渠道的签派确认「已受理未办结」，凭证进入「冲突待裁定」，
+   在途确认被冻结，签派不能继续办结、预警也不能解除或切换轮次；
+   `POST /recalls/{id}/resolve` 用「确认撤销」或「保留原通知」裁定；
+6. `GET /{alert_id}/readiness` 按未结凭证与被冻结确认给出能否切换发布状态；
+   有发布轮次的预警走 `/api/route_alert/{id}/actions` 也会走同一套校验。
+
+约束：撤销只改本轮本渠道；`文案快照` 与 `原轮回执` 在凭证上固化，撤销后仍可查；
+新轮次有独立状态，原轮撤销不影响新一轮；升级申请在有未结撤销凭证时只登记申请。
+
+自检：`backend/.venv/bin/python backend/tests/check_route_publication.py`。
+
